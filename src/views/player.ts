@@ -8,7 +8,7 @@ import type { FriendPlayer, Friend, Game, Rec } from '../types';
 import { champName, profileIcon, splash } from '../ui/assets';
 import { chart, perGameLine, winLossBars } from '../ui/charts';
 import { champCell, moreButton, searchBox, segmented, stat } from '../ui/components';
-import { ago, esc, longDate, pct, short, shortDate, wrClass } from '../ui/format';
+import { ago, esc, longDate, pct, plural, short, shortDate, wrClass } from '../ui/format';
 import { matchRow } from '../ui/match';
 import { normalize } from '../utils/text';
 import { augTable } from './augments';
@@ -86,9 +86,9 @@ function overview(f: Friend, ms: Game[]): string {
           ${stat('KDA', s.kda.toFixed(2), `${s.avgK.toFixed(1)} / ${s.avgD.toFixed(1)} / ${s.avgA.toFixed(1)}`)}
           ${stat('Daño/min', Math.round(s.dpm), `${short(s.avgDmg)} por partida`)}
           ${stat('Mejor racha', longestRun(recs), 'victorias seguidas')}
-          ${stat('Multikills', s.pentas + s.quadras, `${s.pentas} pentas · ${s.quadras} quadras`)}
+          ${stat('Multikills', s.pentas + s.quadras, `${plural(s.pentas, 'penta')} · ${plural(s.quadras, 'quadra')}`)}
           ${stat('Puntaje promedio', s.avgScore.toFixed(1), '<a href="#/puntaje">¿cómo se calcula?</a>')}
-          ${stat('Medallas', `${s.mvps} <small class="muted">MVP</small> · ${s.aces} <small class="muted">ACE</small> · ${s.worsts} <small class="muted">PEOR</small>`)}
+          ${stat('Veces MVP', pct(s.mvps / s.games), `${s.mvps} MVP · ${s.aces} ACE · ${s.worsts} PEOR`)}
         </div>
         ${buddy ? `<div class="buddy"><span class="muted">Mejor compañero</span> <a class="who" href="#/p/${buddy.g.slug}" style="--c:${buddy.g.color}">${esc(buddy.g.alias)}</a> <span class="good">${pct(buddy.w / buddy.n)}</span> <small class="muted">en ${buddy.n}</small></div>` : ''}
       </section>

@@ -18,8 +18,8 @@ interface Metric {
 
 const COMPARE: Record<string, Metric> = {
   score: { label: 'Puntaje', value: (s) => s.avgScore, fmt: (v) => v.toFixed(1) },
-  mvps: { label: 'MVPs', value: (s) => s.mvps, fmt: (v) => String(Math.round(v)) },
-  worsts: { label: 'Veces peor', value: (s) => s.worsts, fmt: (v) => String(Math.round(v)) },
+  mvps: { label: '% MVP', value: (s) => s.mvps / s.games, fmt: pct },
+  worsts: { label: '% Peor', value: (s) => s.worsts / s.games, fmt: pct },
   wr: { label: 'Winrate', value: (s) => s.wr, fmt: pct },
   kda: { label: 'KDA', value: (s) => s.kda, fmt: (v) => v.toFixed(2) },
   dpm: { label: 'Daño/min', value: (s) => s.dpm, fmt: (v) => String(Math.round(v)) },
@@ -147,8 +147,8 @@ function boardRow(rank: number, f: Friend, recs: Rec[]): string {
     <td><span class="wr"><b class="${wrClass(s.wr)}">${pct(s.wr)}</b><i class="wr-bar"><i style="width:${s.wr * 100}%"></i></i><small class="muted">${s.wins}V ${s.losses}D</small></span></td>
     <td><b>${s.kda.toFixed(2)}</b> <small class="muted">${s.avgK.toFixed(1)} / ${s.avgD.toFixed(1)} / ${s.avgA.toFixed(1)}</small></td>
     <td class="num">${scoreTag(s.avgScore)}</td>
-    <td class="num">${s.mvps || '<span class="muted">—</span>'}</td>
-    <td class="num">${s.worsts || '<span class="muted">—</span>'}</td>
+    <td class="num" title="${s.mvps} de ${s.games} partidas">${pct(s.mvps / s.games)}</td>
+    <td class="num" title="${s.worsts} de ${s.games} partidas">${pct(s.worsts / s.games)}</td>
     <td class="num">${short(s.avgDmg)}</td>
     <td><span class="form">${recs.slice(0, 10).map((r) => `<i class="${r.p.win ? 'w' : 'l'}"></i>`).join('')}</span>${st && st.n >= 3 ? `<span class="streak ${st.win ? 'w' : 'l'}">${st.n}${st.win ? 'V' : 'D'}</span>` : ''}</td>
   </tr>`;

@@ -57,7 +57,7 @@ scripts/
 tests/              pruebas de stats/ con Vitest
 ```
 
-Para agregar un logro: una línea en `AWARDS` de `src/views/awards.ts`.
+Para agregar un logro: una línea en `AWARDS` de `src/views/awards.ts`. Si cuenta "cuántas veces", divídelo por las partidas (`avg: true`) para que no gane siempre el que más juega.
 
 ## Sincronización automática
 

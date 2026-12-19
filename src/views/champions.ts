@@ -41,7 +41,7 @@ export function viewChamps(ms: Game[]): string {
       ${searchBox('champQ', state.champQ, 'Buscar campeón…')}
     </div>
     ${rows.length ? `<div class="table-scroll"><table class="tbl">
-      <thead><tr>${th('name', 'Campeón')}${th('games', 'Partidas')}${th('wr', 'Winrate')}${th('adj', 'Ajustado')}${th('kda', 'KDA')}${th('dmg', 'Daño prom.')}<th>Lo juegan</th></tr></thead>
+      <thead><tr>${th('name', 'Campeón')}${th('games', 'Partidas')}${th('wr', 'Winrate')}${th('adj', 'Ajustado')}${th('kda', 'KDA')}${th('dmg', 'Daño prom.')}<th class="who-col">Lo juegan</th></tr></thead>
       <tbody>${rows.map((c) => `<tr>
         <td>${champCell(c.p)}</td>
         <td class="num">${c.s.games}</td>

@@ -28,6 +28,9 @@ export function viewScore(ms: Game[]): string {
   const recs = recordsOf(ms);
   const top = recs.length ? recs.reduce((a, b) => (b.p.score > a.p.score ? b : a)) : null;
   const base = baseWinrate(recs);
+  // Qué es un puntaje normal y uno bueno, según las partidas reales (los 10 jugadores de cada una).
+  const scores = ms.flatMap((m) => m.participants.map((p) => p.score)).sort((a, b) => a - b);
+  const at = (q: number) => (scores[Math.floor(q * (scores.length - 1))] ?? 0).toFixed(1);
 
   return `
     <section class="hero">
@@ -41,7 +44,7 @@ export function viewScore(ms: Game[]): string {
           <li>Cada estadística se compara con <b>la mejor de esa misma partida</b>: el que más daño hizo tiene 100% en daño, el que hizo la mitad tiene 50%. Así una partida de 60 kills y una de 20 se miden igual.</li>
           <li>Ese porcentaje se multiplica por el peso de la estadística y se suman.</li>
           <li>Ganar suma un poco; las muertes restan.</li>
-          <li>El resultado se lleva a una escala de 0 a 10. Lo típico es 4–5; un 7 o más es una partidaza.</li>
+          <li>El resultado se lleva a una escala de 0 a 10. La mitad de los jugadores queda entre ${at(0.25)} y ${at(0.75)}; con ${at(0.9)} o más ya estás en el mejor 10%.</li>
         </ol>
         <p class="note">Pasa el mouse sobre cualquier puntaje para ver cuánto aportó cada estadística.</p>
       </section>

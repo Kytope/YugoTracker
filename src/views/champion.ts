@@ -4,7 +4,7 @@ import { byAugment } from '../stats/augments';
 import type { Game, Rec } from '../types';
 import { augImg, augInfo, champIcon, champName, itemImg, itemName, profileIcon, splash } from '../ui/assets';
 import { empty, moreButton, stat } from '../ui/components';
-import { esc, pct, short, wrClass } from '../ui/format';
+import { esc, pct, plural, short, wrClass } from '../ui/format';
 import { matchRow } from '../ui/match';
 
 // Consumibles y trinkets: aparecen en casi todas las partidas y tapan a los ítems que importan.
@@ -44,7 +44,7 @@ export function viewChampion(champId: number, ms: Game[]): string {
       ${stat('KDA', s.kda.toFixed(2), `${s.avgK.toFixed(1)} / ${s.avgD.toFixed(1)} / ${s.avgA.toFixed(1)}`)}
       ${stat('Daño promedio', short(s.avgDmg), `${Math.round(s.dpm)} por minuto`)}
       ${stat('Puntaje promedio', s.avgScore.toFixed(1), `${s.mvps} MVP · ${s.aces} ACE · ${s.worsts} PEOR`)}
-      ${stat('Multikills', s.pentas + s.quadras, `${s.pentas} pentas · ${s.quadras} quadras`)}
+      ${stat('Multikills', s.pentas + s.quadras, `${plural(s.pentas, 'penta')} · ${plural(s.quadras, 'quadra')}`)}
     </section>
     <div class="split">
       <aside class="side">

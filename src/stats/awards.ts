@@ -53,7 +53,7 @@ export interface AwardDef {
   id: string;
   title: string;
   desc: string;
-  /** Premio basado en promedios: exige un mínimo de partidas para que no gane alguien con 1. */
+  /** Premio por promedio o porcentaje: exige un mínimo de partidas para que no gane alguien con 1. */
   avg?: boolean;
   /** Gana el valor más bajo. */
   low?: boolean;
@@ -66,13 +66,19 @@ export interface AwardResult<D extends AwardDef = AwardDef> {
   min: number;
 }
 
+/**
+ * Mínimo para los premios por promedio: 10% de las partidas del más activo, nunca menos de 5
+ * (ni más de las que jugó él). Crece con el historial y se achica al filtrar por pocos días.
+ */
+export const minForAverages = (mostGames: number): number => Math.min(mostGames, Math.max(5, Math.ceil(mostGames * 0.1)));
+
 /** Ranking de cada premio entre los amigos con partidas en `ms`. */
 export function computeAwards<D extends AwardDef>(defs: D[], ms: Game[], friends: Friend[]): AwardResult<D>[] {
   const base = baseWinrate(recordsOf(ms));
   const stats = friends
     .map((f) => ({ f, s: playerExtras(recordsOf(ms, f), base) }))
     .filter((x) => x.s.games);
-  const min = Math.min(5, Math.max(0, ...stats.map((x) => x.s.games)));
+  const min = minForAverages(Math.max(0, ...stats.map((x) => x.s.games)));
   return defs
     .map((def) => {
       const ranking = stats

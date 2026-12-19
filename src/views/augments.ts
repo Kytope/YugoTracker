@@ -79,8 +79,8 @@ function augCard(title: string, e: AugmentStat | undefined, note = ''): string {
  */
 export function augTable(list: AugmentStat[], full: boolean, base: number): string {
   const th = full ? sortHeader('augsort', state.augSort) : (_: string, label: string) => `<th>${label}</th>`;
-  return `<table class="tbl">
-    <thead><tr>${th('name', 'Aumento')}${th('rarity', 'Rareza')}${th('n', 'Veces')}${th('wr', 'Winrate')}${th('adj', 'Ajustado')}${full ? '<th>Lo eligen</th>' : ''}</tr></thead>
+  return `<table class="tbl aug-tbl">
+    <thead><tr>${th('name', 'Aumento')}${th('rarity', 'Rareza')}${th('n', 'Veces')}${th('wr', 'Winrate')}${th('adj', 'Ajustado')}${full ? '<th class="who-col">Lo eligen</th>' : ''}</tr></thead>
     <tbody>${list.map((e) => {
       const info = augInfo(e.id);
       return `<tr>

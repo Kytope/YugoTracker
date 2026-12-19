@@ -48,7 +48,7 @@ export const PART_LABEL: Record<ScorePart, string> = {
   dmg: 'Daño', kda: 'KDA', kp: 'Participación', tank: 'Tanqueo', heal: 'Curación', cc: 'Control', win: 'Victoria', deaths: 'Muertes',
 };
 
-/** Puntaje 0–10 con color según el tramo; con `parts`, el desglose aparece al pasar el mouse. */
+/** Puntaje 0–10 con color según el tramo (6+ ≈ mejor 10%, bajo 2,5 ≈ peor 25%); con `parts`, el desglose aparece al pasar el mouse. */
 export function scoreTag(score: number, parts?: Record<ScorePart, number>): string {
   const tip = parts
     ? (Object.entries(parts) as [ScorePart, number][])
@@ -56,7 +56,7 @@ export function scoreTag(score: number, parts?: Record<ScorePart, number>): stri
         .map(([k, v]) => `${PART_LABEL[k]} ${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`)
         .join(' · ')
     : '';
-  return `<b class="score ${score >= 7 ? 'hi' : score >= 5 ? 'mid' : score < 3 ? 'lo' : ''}"${tip ? ` title="${tip}"` : ''}>${score.toFixed(1)}</b>`;
+  return `<b class="score ${score >= 6 ? 'hi' : score < 2.5 ? 'lo' : ''}"${tip ? ` title="${tip}"` : ''}>${score.toFixed(1)}</b>`;
 }
 
 export function multiBadge(p: Participant): string {

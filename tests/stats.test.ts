@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { agg, byChamp, longestRun, recordsOf, streak } from '../src/stats/aggregate';
 import { byAugment } from '../src/stats/augments';
-import { computeAwards } from '../src/stats/awards';
+import { computeAwards, minForAverages } from '../src/stats/awards';
 import { adjustedWr, baseWinrate } from '../src/stats/bayes';
 import { gamesWithItem, HEARTSTEEL } from '../src/stats/items';
 import { bySquadSize, combos, matesOf, rivalries, squadStats } from '../src/stats/synergy';
@@ -129,6 +129,22 @@ describe('logros', () => {
     const { matches, friends } = build([...many, match([{ who: 'beto', k: 40 }])]);
     const [kills] = computeAwards([{ id: 'k', title: '', desc: '', avg: true, value: (s) => s.avgK }], matches, friends);
     expect(kills.ranking.map((r) => r.f.alias)).toEqual(['Ana']);
+  });
+
+  it('un premio por porcentaje no lo gana el que solo juega más', () => {
+    // ana: 2 pentas en 10 partidas (20%); beto: 2 en 5 (40%)
+    const { matches, friends } = build([
+      ...Array.from({ length: 10 }, (_, i) => match([{ who: 'ana', pentas: i < 2 ? 1 : 0 }])),
+      ...Array.from({ length: 5 }, (_, i) => match([{ who: 'beto', pentas: i < 2 ? 1 : 0 }])),
+    ]);
+    const [rate] = computeAwards([{ id: 'r', title: '', desc: '', avg: true, value: (s) => s.pentas / s.games }], matches, friends);
+    expect(rate.ranking.map((r) => r.f.alias)).toEqual(['Beto', 'Ana']);
+  });
+
+  it('el mínimo es el 10% del más activo, con piso de 5', () => {
+    expect(minForAverages(195)).toBe(20);
+    expect(minForAverages(30)).toBe(5);
+    expect(minForAverages(3)).toBe(3);
   });
 
   it('los premios "low" ganan con el valor más bajo', () => {

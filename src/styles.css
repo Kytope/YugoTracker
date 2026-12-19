@@ -128,6 +128,7 @@ main > *, .side > * { min-width: 0; }
 .sort.on::after { content: ' ↓'; color: var(--accent); }
 
 .board td { padding-top: 10px; padding-bottom: 10px; }
+.board th, .board td { padding-left: 8px; padding-right: 8px; }
 .player { display: inline-flex; align-items: center; gap: 10px; }
 .player span { display: flex; flex-direction: column; line-height: 1.25; }
 .player b { font-weight: 600; }
@@ -136,7 +137,7 @@ a.player:hover b { text-decoration: underline; text-underline-offset: 2px; }
 .champ-cell { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; }
 .wr { display: inline-flex; align-items: center; gap: 8px; }
 .wr b { min-width: 34px; }
-.wr-bar { display: block; width: 64px; height: 4px; border-radius: 2px; background: color-mix(in oklch, var(--loss) 75%, transparent); overflow: hidden; }
+.wr-bar { display: block; width: 44px; height: 4px; border-radius: 2px; background: color-mix(in oklch, var(--loss) 75%, transparent); overflow: hidden; }
 .wr-bar i { display: block; height: 100%; background: var(--win); }
 .form { display: inline-flex; gap: 3px; vertical-align: middle; }
 .form i { width: 6px; height: 14px; border-radius: 2px; background: var(--loss); }
@@ -205,7 +206,7 @@ a.player:hover b { text-decoration: underline; text-underline-offset: 2px; }
 .match.loss { background: color-mix(in oklch, var(--loss) 12%, var(--surface)); border-color: color-mix(in oklch, var(--loss) 30%, var(--line-soft)); }
 .match.civil { background: color-mix(in oklch, var(--civil) 12%, var(--surface)); border-color: color-mix(in oklch, var(--civil) 30%, var(--line-soft)); }
 .match-head {
-  width: 100%; display: flex; align-items: center; gap: 16px; padding: 10px 14px;
+  width: 100%; display: flex; align-items: center; gap: 11px; padding: 10px 14px;
   background: none; border: 0; cursor: pointer; text-align: left;
   transition: background-color 150ms var(--ease);
 }
@@ -230,8 +231,8 @@ a.player:hover b { text-decoration: underline; text-underline-offset: 2px; }
 .mkda span, .mstat span { font-size: 12px; color: var(--muted); }
 .mstat { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 56px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .mstat b { font-weight: 600; }
-.items { display: grid; grid-template-columns: repeat(6, 24px); gap: 2px; }
-.items img, .items i { width: 24px; height: 24px; border-radius: 4px; background: oklch(0 0 0 / 0.25); display: block; }
+.items { display: grid; grid-template-columns: repeat(6, 22px); gap: 2px; }
+.items img, .items i { width: 22px; height: 22px; border-radius: 4px; background: oklch(0 0 0 / 0.25); display: block; }
 .items.sm { grid-template-columns: repeat(6, 20px); }
 .items.sm img, .items.sm i { width: 20px; height: 20px; }
 .augs { display: grid; grid-template-columns: repeat(3, 22px); gap: 2px; }
@@ -240,7 +241,8 @@ a.player:hover b { text-decoration: underline; text-underline-offset: 2px; }
 .augs.sm .aug { width: 18px; height: 18px; border-radius: 4px; padding: 1px; }
 .aug.gold { border-color: var(--gold); }
 .aug.prism { border-color: var(--prism); }
-.mates { display: flex; gap: 4px; }
+.mates { display: flex; }
+.mates .ci + .ci { margin-left: -5px; }
 .chev { margin-left: auto; color: var(--muted); transition: transform 200ms var(--ease); }
 .match.open .chev { transform: rotate(180deg); }
 .squad { display: flex; flex-wrap: wrap; gap: 8px 18px; }
@@ -460,7 +462,6 @@ a.champ-cell:hover { color: var(--text); text-decoration: underline; text-underl
 /* ---------- Puntaje y medallas ---------- */
 .score { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
 .score.hi { color: var(--gold); }
-.score.mid { color: var(--text); }
 .score.lo { color: var(--muted); }
 .medal {
   display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: 0.04em; line-height: 1;
@@ -495,3 +496,19 @@ a.champ-cell:hover { color: var(--text); text-decoration: underline; text-underl
 .wbar span.neg { background: var(--loss); }
 a.sb-score, .th-link { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
 a.sb-score:hover, .th-link:hover { color: var(--text); }
+
+/* Detalles que no deben cortarse con "…" */
+.summary .stat-sub, .stat-grid .stat-sub { white-space: normal; }
+
+/* ---------- Tablas en el celular: solo lo que cabe ---------- */
+@media (max-width: 640px) {
+  /* Aumentos y Campeones: "quién lo elige/juega" apilaba una etiqueta por línea y cada fila medía 165 px. */
+  .tbl .who-list, .tbl .who-col { display: none; }
+  /* La rareza ya se ve en el borde del ícono. */
+  .aug-tbl th:nth-child(2), .aug-tbl td:nth-child(2), .aug-tbl td small { display: none; }
+  .aug-tbl td:first-child { white-space: normal; }
+  .aug-tbl th, .aug-tbl td { padding-left: 3px; padding-right: 3px; }
+  .board th:nth-child(3), .board td:nth-child(3) { display: none; }
+  .board .player small { display: none; }
+  .tbl th, .tbl td { padding-left: 6px; padding-right: 6px; }
+}
