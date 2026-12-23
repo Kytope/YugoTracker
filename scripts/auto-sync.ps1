@@ -40,6 +40,8 @@ try {
     $out = & $node --import tsx scripts/sync.ts --auto 2>&1 | Out-String
     $after = Get-DataSignature
     if ($LASTEXITCODE -ne 0) { Write-Log "ERROR en sync:`n$out"; exit 1 }
+    # Avisos (⚠): algo falló para una persona o partida, pero el resto se guardó.
+    ($out -split "`r?`n" | Where-Object { $_ -match '^⚠' }) | ForEach-Object { Write-Log $_ }
     if ($before -eq $after) { Write-Log 'Sin partidas nuevas.'; exit 0 }
 
     # Líneas de resumen de sync.ts (empiezan con ✔): partidas guardadas y/o aumentos.

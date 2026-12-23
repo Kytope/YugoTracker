@@ -6,15 +6,20 @@
 //   npm run sync               sincroniza (avisa con error si el cliente está cerrado)
 //   npm run sync -- --auto     modo tarea programada: cliente cerrado no es error
 //   npm run sync -- --full     no corta en la primera partida ya conocida
+//   npm run sync -- --backfill completa el archivo local de todas las partidas antiguas de una vez
+//
+// Además guarda en archive/ (solo en este PC, no se sube) la partida completa y su línea de tiempo.
 
 import { execSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import https from 'node:https';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { cleanName, RARITIES, type AugmentFile } from '../src/shared/augments';
-import type { Match, MatchData, Participant, PlayerInfo, PlayersConfig, TeamId } from '../src/shared/types';
+import type { MatchData, PlayerInfo, PlayersConfig } from '../src/shared/types';
+import { compact, compactTimeline, matchId, type LcuGame, type LcuTimeline } from './lib/lcu';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PLAYERS_FILE = path.join(ROOT, 'config', 'players.json');
@@ -28,50 +33,13 @@ const MAX_MATCHES = Number(process.env.MAX_MATCHES_PER_PLAYER || 300);
 const PAGE = 20;
 const FULL = process.argv.includes('--full');
 const AUTO = process.argv.includes('--auto');
+const BACKFILL = process.argv.includes('--backfill');
+/** Partidas antiguas que se archivan por pasada, para que la tarea programada siga siendo corta. */
+const ARCHIVE_PER_RUN = BACKFILL ? Infinity : 40;
+const ARCHIVE_DIR = path.join(ROOT, 'archive');
+const LOCK_FILE = path.join(ROOT, 'logs', 'sync.lock');
 
-// ---------- Formato del cliente (solo los campos que usamos) ----------
-
-interface LcuPlayer {
-  puuid: string;
-  gameName?: string;
-  summonerName?: string;
-  tagLine?: string;
-  profileIcon?: number;
-}
-
-interface LcuStats {
-  win: boolean;
-  kills: number;
-  deaths: number;
-  assists: number;
-  champLevel: number;
-  totalDamageDealtToChampions: number;
-  totalDamageTaken: number;
-  totalHeal: number;
-  damageSelfMitigated: number;
-  goldEarned: number;
-  totalMinionsKilled: number;
-  neutralMinionsKilled: number;
-  timeCCingOthers: number;
-  doubleKills: number;
-  tripleKills: number;
-  quadraKills: number;
-  pentaKills: number;
-  gameEndedInEarlySurrender: boolean;
-  [key: `item${number}` | `playerAugment${number}`]: number;
-}
-
-interface LcuGame {
-  gameId: number;
-  gameCreation: number;
-  gameDuration: number;
-  gameVersion: string;
-  gameMode: string;
-  queueId: number;
-  endOfGameResult: string;
-  participantIdentities: { participantId: number; player: LcuPlayer }[];
-  participants: { participantId: number; championId: number; teamId: TeamId; spell1Id: number; spell2Id: number; stats: LcuStats }[];
-}
+// ---------- Formato del cliente (la partida y la línea de tiempo están en lib/lcu.ts) ----------
 
 interface LcuHistory {
   games?: { games?: Pick<LcuGame, 'gameId' | 'queueId'>[] };
@@ -133,7 +101,8 @@ function request(pathname: string, attempt = 0): Promise<Buffer | null> {
         const status = res.statusCode ?? 0;
         const body = Buffer.concat(chunks);
         if (status === 404) return resolve(null);
-        if (status >= 500 || status === 429) {
+        // El historial a veces responde 400 RPC_ERROR por una falla pasajera del servidor de Riot.
+        if (status >= 500 || status === 429 || (status === 400 && body.includes('RPC_ERROR'))) {
           if (attempt >= 4) return reject(new Error(`${status} en ${pathname}`));
           setTimeout(() => request(pathname, attempt + 1).then(resolve, reject), 1500 * (attempt + 1));
           return;
@@ -142,7 +111,7 @@ function request(pathname: string, attempt = 0): Promise<Buffer | null> {
         resolve(body);
       });
     });
-    req.on('error', (e: NodeJS.ErrnoException) => reject(new Error(`No pude conectar con el cliente (${e.code ?? e.message}). ¿Sigue abierto?`)));
+    req.on('error', (e: NodeJS.ErrnoException) => reject(new ClientDownError(`No pude conectar con el cliente (${e.code ?? e.message}). ¿Sigue abierto?`)));
   });
 }
 
@@ -153,6 +122,42 @@ async function get<T>(pathname: string): Promise<T | null> {
     return JSON.parse(body.toString('utf8')) as T;
   } catch {
     throw new Error(`Respuesta inválida en ${pathname}`);
+  }
+}
+
+// ---------- Una sola sincronización a la vez ----------
+
+class ClientDownError extends Error {}
+
+// La tarea programada y una corrida a mano escribirían el mismo archivo y se perderían datos.
+await mkdir(path.dirname(LOCK_FILE), { recursive: true });
+if (!(await takeLock())) {
+  console.log('Ya hay otra sincronización en curso.');
+  process.exit(0);
+}
+process.on('exit', () => rmSync(LOCK_FILE, { force: true }));
+
+async function takeLock(): Promise<boolean> {
+  for (let i = 0; i < 2; i++) {
+    try {
+      await writeFile(LOCK_FILE, String(process.pid), { flag: 'wx' });
+      return true;
+    } catch {
+      const pid = Number(await readFile(LOCK_FILE, 'utf8').catch(() => '0'));
+      if (isRunning(pid)) return false;
+      await rm(LOCK_FILE, { force: true }); // quedó de una corrida interrumpida
+    }
+  }
+  return false;
+}
+
+function isRunning(pid: number): boolean {
+  if (!pid) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -175,20 +180,26 @@ try {
       console.warn(`⚠ "${riotId}" no tiene formato Nombre#TAG, lo salto.`);
       continue;
     }
+    const previous = data.players.find((p) => p.riotId === riotId);
     const acc = await get<{ puuid: string; gameName?: string; tagLine?: string }>(
       `/lol-summoner/v1/alias/lookup?gameName=${encodeURIComponent(gameName)}&tagLine=${encodeURIComponent(tagLine)}`,
-    );
-    if (!acc?.puuid) {
-      console.warn(`⚠ No encontré la cuenta ${riotId}, la salto.`);
-      continue;
+    ).catch(skipUnlessClientDown(riotId));
+    if (acc?.puuid) {
+      players.push({ puuid: acc.puuid, riotId, gameName: acc.gameName || gameName, tagLine: acc.tagLine || tagLine, alias: alias || gameName });
+    } else if (previous) {
+      // Ya lo conocíamos: se mantiene, para que no desaparezca de la página por una falla pasajera.
+      players.push({ ...previous, alias: alias || previous.alias });
+    } else {
+      console.log(`⚠ No encontré la cuenta ${riotId}, la salto.`);
     }
-    players.push({ puuid: acc.puuid, riotId, gameName: acc.gameName || gameName, tagLine: acc.tagLine || tagLine, alias: alias || gameName });
   }
   if (JSON.stringify(players) !== JSON.stringify(data.players)) changed = true;
 
   const newIds = new Set<number>();
   for (const p of players) {
-    const ids = await fetchGameIds(p.puuid);
+    // Si falla el historial de una persona, se sigue con las demás: sus partidas entran en la próxima pasada.
+    const ids = await fetchGameIds(p.puuid).catch(skipUnlessClientDown(p.riotId));
+    if (!ids) continue;
     const fresh = ids.filter((id) => !known.has(matchId(id)));
     fresh.forEach((id) => newIds.add(id));
     console.log(`${p.riotId}: ${ids.length} partidas de Caos revisadas, ${fresh.length} nuevas`);
@@ -197,16 +208,14 @@ try {
   let i = 0;
   for (const id of newIds) {
     i++;
-    const game = await get<LcuGame>(`/lol-match-history/v1/games/${id}`).catch((e: Error) => {
-      console.warn(`  ⚠ ${id}: ${e.message}`);
-      return null;
-    });
+    const game = await get<LcuGame>(`/lol-match-history/v1/games/${id}`).catch(skipUnlessClientDown(`partida ${id}`));
     if (!game?.participants?.length) continue;
     data.matches.push(compact(game));
     known.add(matchId(id));
     changed = true;
     if (i % 10 === 0 || i === newIds.size) console.log(`  descargadas ${i}/${newIds.size}`);
   }
+  await archiveMatches();
 } catch (e) {
   console.error(`✖ ${(e as Error).message}`);
   process.exitCode = 1;
@@ -221,7 +230,77 @@ try {
   }
 }
 
-await syncAugments().catch((e: Error) => console.warn(`⚠ Aumentos: ${e.message}`));
+await syncAugments().catch((e: Error) => console.log(`⚠ Aumentos: ${e.message}`));
+
+/** Deja pasar la falla de un solo elemento (avisando); si el cliente se cerró, corta todo. */
+function skipUnlessClientDown(what: string) {
+  return (e: Error): null => {
+    if (e instanceof ClientDownError) throw e;
+    console.log(`⚠ ${what}: ${e.message.split('\n')[0].slice(0, 160)}`);
+    return null;
+  };
+}
+
+// ---------- Archivo local ----------
+
+interface Archived {
+  game: LcuGame;
+  timeline: LcuTimeline | null;
+}
+
+function archiveFile(id: string): string {
+  return path.join(ARCHIVE_DIR, `${id}.json.gz`);
+}
+
+/**
+ * Guarda en archive/<id>.json.gz la partida completa y su línea de tiempo (~11 KB cada una) y agrega el
+ * resumen por minuto a matches.json. Primero las más nuevas; las antiguas de a poco en cada pasada.
+ */
+async function archiveMatches(): Promise<void> {
+  await mkdir(ARCHIVE_DIR, { recursive: true });
+  const pending = data.matches
+    .filter((m) => !m.remake && (!m.timeline || !existsSync(archiveFile(m.id))))
+    .sort((a, b) => b.start - a.start)
+    .slice(0, ARCHIVE_PER_RUN);
+  if (!pending.length) return;
+  let done = 0, stored = 0;
+  const work = async () => {
+    for (let m = pending.shift(); m; m = pending.shift()) {
+      const saved = await archived(m.id);
+      const timeline = saved && compactTimeline(saved.timeline, saved.game);
+      if (timeline) {
+        m.timeline = timeline;
+        changed = true;
+        stored++;
+      }
+      if (++done % 50 === 0) console.log(`  archivadas ${done}`);
+    }
+  };
+  // De a 3: rápido sin bombardear el servicio de historial.
+  await Promise.all([work(), work(), work()]);
+  console.log(`✔ Archivo local: ${stored} partidas con línea de tiempo.`);
+}
+
+/** La partida desde archive/ o, si no está, desde el cliente (y la guarda). */
+async function archived(id: string): Promise<Archived | null> {
+  const file = archiveFile(id);
+  if (existsSync(file)) return JSON.parse(gunzipSync(await readFile(file)).toString('utf8')) as Archived;
+  const gameId = id.split('_')[1];
+  const game = await get<LcuGame>(`/lol-match-history/v1/games/${gameId}`).catch(skipUnlessClientDown(`archivo ${id}`));
+  if (!game?.participants?.length) return null;
+  const timeline = await get<LcuTimeline>(`/lol-match-history/v1/game-timelines/${gameId}`).catch(skipUnlessClientDown(`línea de tiempo ${id}`));
+  // Sin línea de tiempo no se guarda todavía: se vuelve a intentar en la próxima pasada.
+  if (!timeline?.frames?.length) return null;
+  const saved: Archived = { game, timeline };
+  await writeAtomic(file, gzipSync(JSON.stringify(saved)));
+  return saved;
+}
+
+/** Escribe a un temporal y lo renombra: un corte a la mitad no deja el archivo roto. */
+async function writeAtomic(file: string, body: string | Buffer): Promise<void> {
+  await writeFile(`${file}.tmp`, body);
+  await rename(`${file}.tmp`, file);
+}
 
 // El historial del cliente trae todas las colas mezcladas: se pagina y se filtra por QUEUE_ID.
 // Ojo: hoy el cliente ignora la paginación y solo devuelve las ~20 partidas más recientes,
@@ -308,54 +387,6 @@ async function spanishNames(): Promise<Map<number, string> | null> {
   }
 }
 
-function matchId(gameId: number): string {
-  return `LA2_${gameId}`;
-}
-
-function compact(g: LcuGame): Match {
-  const who = new Map(g.participantIdentities.map((x) => [x.participantId, x.player]));
-  return {
-    id: matchId(g.gameId),
-    start: g.gameCreation,
-    duration: g.gameDuration,
-    version: g.gameVersion,
-    queue: g.queueId,
-    mode: g.gameMode,
-    remake: g.endOfGameResult !== 'GameComplete' || g.participants.some((p) => p.stats.gameEndedInEarlySurrender),
-    participants: g.participants.map(({ participantId, championId, teamId, spell1Id, spell2Id, stats: s }): Participant => {
-      const pl = who.get(participantId);
-      return {
-        puuid: pl?.puuid ?? '',
-        name: pl?.gameName || pl?.summonerName || '',
-        tag: pl?.tagLine || '',
-        icon: pl?.profileIcon,
-        champ: String(championId),
-        champId: championId,
-        level: s.champLevel,
-        team: teamId,
-        win: s.win,
-        k: s.kills,
-        d: s.deaths,
-        a: s.assists,
-        dmg: s.totalDamageDealtToChampions,
-        taken: s.totalDamageTaken,
-        heal: s.totalHeal,
-        mitigated: s.damageSelfMitigated,
-        gold: s.goldEarned,
-        cs: (s.totalMinionsKilled || 0) + (s.neutralMinionsKilled || 0),
-        cc: s.timeCCingOthers,
-        doubles: s.doubleKills,
-        triples: s.tripleKills,
-        quadras: s.quadraKills,
-        pentas: s.pentaKills,
-        items: [0, 1, 2, 3, 4, 5, 6].map((n) => s[`item${n}`]),
-        spells: [spell1Id, spell2Id],
-        augments: [1, 2, 3, 4, 5, 6].map((n) => s[`playerAugment${n}`]).filter(Boolean),
-      };
-    }),
-  };
-}
-
 async function save() {
   data.matches.sort((a, b) => b.start - a.start);
   await mkdir(path.dirname(DATA_FILE), { recursive: true });
@@ -364,5 +395,5 @@ async function save() {
     `{"updatedAt":${data.updatedAt},"players":${JSON.stringify(data.players)},"matches":[\n` +
     data.matches.map((m) => JSON.stringify(m)).join(',\n') +
     '\n]}\n';
-  await writeFile(DATA_FILE, body);
+  await writeAtomic(DATA_FILE, body);
 }

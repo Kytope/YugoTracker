@@ -12,7 +12,16 @@ const NUMERIC: Record<string, (c: ChampGroup) => number> = {
   wr: (c) => c.s.wr,
   kda: (c) => c.s.kda,
   dmg: (c) => c.s.avgDmg,
+  score: (c) => c.s.avgScore,
 };
+
+/** Ordena según la columna elegida (`state.champSort`); la usan esta página y el perfil. */
+export function sortChamps<T extends ChampGroup>(rows: T[], base: number): T[] {
+  const adj = (c: ChampGroup) => adjustedWr(c.s.wins, c.s.games, base, PRIORS.champion);
+  if (state.champSort === 'name') return rows.sort((a, b) => champName(a.p).localeCompare(champName(b.p)));
+  const key = state.champSort === 'adj' ? adj : NUMERIC[state.champSort] ?? NUMERIC.games;
+  return rows.sort((a, b) => key(b) - key(a) || b.s.games - a.s.games);
+}
 
 export function viewChamps(ms: Game[]): string {
   const q = normalize(state.champQ);
@@ -20,21 +29,14 @@ export function viewChamps(ms: Game[]): string {
   const all = byChamp(recs);
   const base = baseWinrate(recs);
   const adj = (c: ChampGroup) => adjustedWr(c.s.wins, c.s.games, base, PRIORS.champion);
-  const rows = all.filter((c) => !q || normalize(champName(c.p)).includes(q)).map((c) => ({
+  const rows = sortChamps(all.filter((c) => !q || normalize(champName(c.p)).includes(q)).map((c) => ({
     ...c,
     players: state.friends
       .map((f) => ({ f, n: c.recs.filter((r) => r.p.friend === f).length }))
       .filter((x) => x.n)
       .sort((a, b) => b.n - a.n),
-  }));
-  const sort = state.champSort;
-  if (sort === 'name') rows.sort((a, b) => champName(a.p).localeCompare(champName(b.p)));
-  else if (sort === 'adj') rows.sort((a, b) => adj(b) - adj(a) || b.s.games - a.s.games);
-  else {
-    const key = NUMERIC[sort] ?? NUMERIC.games;
-    rows.sort((a, b) => key(b) - key(a) || b.s.games - a.s.games);
-  }
-  const th = sortHeader('sort', sort);
+  })), base);
+  const th = sortHeader('sort', state.champSort);
   return `<section class="panel">
     <div class="panel-bar">
       <h2 class="panel-title">Campeones jugados <span class="count">${q ? `${rows.length} de ${all.length}` : all.length}</span></h2>

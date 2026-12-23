@@ -3,6 +3,7 @@
 import type { Rarity } from './shared/augments';
 import type { Match, Participant, PlayerInfo } from './shared/types';
 import type { Badge, ScorePart } from './stats/mvp';
+import type { StyleKey } from './stats/style';
 
 export interface Friend extends PlayerInfo {
   slug: string;
@@ -20,6 +21,8 @@ export interface GamePlayer extends Participant {
   badge: Badge | null;
   /** Aporte de cada estadística al puntaje (para mostrar cómo se llegó a él). */
   parts: Record<ScorePart, number>;
+  /** Cómo jugó esta partida: tanque, carry, soporte… (stats/style.ts). */
+  style: StyleKey;
 }
 
 /** Participante que sí es del grupo. */
@@ -51,6 +54,12 @@ export interface DDragon {
   v: string | null;
   champs: Map<number, { id: string; name: string }>;
   spells: Map<number, string>;
-  /** Nombre de cada ítem por id. */
-  items: Map<number, string>;
+  items: Map<number, ItemInfo>;
+}
+
+export type ItemKind = 'full' | 'boots' | 'part' | 'consumable';
+
+export interface ItemInfo {
+  name: string;
+  kind: ItemKind;
 }

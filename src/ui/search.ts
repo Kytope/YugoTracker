@@ -3,12 +3,13 @@
 import { state } from '../state';
 import { recordsOf } from '../stats/aggregate';
 import { byAugment } from '../stats/augments';
+import { byItem } from '../stats/items';
 import { matchScore } from '../utils/text';
-import { augInfo, champIcon, champName, profileIcon } from './assets';
-import { esc } from './format';
+import { augInfo, champIcon, champName, itemInfo, itemUrl, profileIcon } from './assets';
+import { esc, pct } from './format';
 
 interface Hit {
-  kind: 'Jugador' | 'Campeón' | 'Aumento';
+  kind: 'Jugador' | 'Campeón' | 'Aumento' | 'Ítem';
   label: string;
   sub: string;
   img: string;
@@ -17,7 +18,7 @@ interface Hit {
   go: () => void;
 }
 
-const KIND_ORDER = { Jugador: 0, Campeón: 1, Aumento: 2 };
+const KIND_ORDER = { Jugador: 0, Campeón: 1, Aumento: 2, Ítem: 3 };
 const MAX = 8;
 
 /** `navigate` cambia el hash, o vuelve a dibujar si ya estamos ahí (para aplicar filtros). */
@@ -168,5 +169,17 @@ function buildIndex(navigate: (hash: string) => void): Hit[] {
       };
     });
 
-  return [...players, ...champs, ...augs];
+  const items: Hit[] = byItem(recs, itemInfo).map((e) => ({
+    kind: 'Ítem',
+    label: e.info.name,
+    sub: `en el ${pct(e.n / recs.length)} de las partidas`,
+    img: itemUrl(e.id),
+    keys: [e.info.name],
+    go: () => {
+      state.itemQ = e.info.name;
+      navigate('#/items');
+    },
+  }));
+
+  return [...players, ...champs, ...augs, ...items];
 }

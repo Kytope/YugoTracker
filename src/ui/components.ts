@@ -26,7 +26,7 @@ export const searchBox = (key: string, value: string, placeholder: string): stri
 export const who = (f: Friend): string =>
   `<a class="who" href="#/p/${f.slug}" style="--c:${f.color}">${esc(f.alias)}</a>`;
 
-export const chip = (f: Friend, n: number): string =>
+export const chip = (f: Friend, n: number | string): string =>
   `<a class="chip" href="#/p/${f.slug}" style="--c:${f.color}">${esc(f.alias)} <b>${n}</b></a>`;
 
 export const moreButton = (total: number): string =>

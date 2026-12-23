@@ -5,18 +5,21 @@ import { loadDDragon } from './data/ddragon';
 import { loadData, prepare } from './data/load';
 import type { MatchData } from './shared/types';
 import { currentMatches, state } from './state';
-import type { Game } from './types';
+import type { Game, ItemKind } from './types';
 import { mountCharts } from './ui/charts';
 import { ago } from './ui/format';
 import { scoreboard } from './ui/match';
 import { setupSearch } from './ui/search';
 import { EMPTY_FILTER } from './stats/filters';
+import { patchesOf, patchLabel } from './stats/patch';
 import { store } from './utils/storage';
 import { viewAugments } from './views/augments';
 import { viewAwards } from './views/awards';
 import { viewChampion } from './views/champion';
 import { viewChamps } from './views/champions';
+import { viewGame } from './views/game';
 import { viewHome } from './views/home';
+import { viewItems } from './views/items';
 import { viewMatches } from './views/matches';
 import { viewPlayer } from './views/player';
 import { viewRecords } from './views/records';
@@ -30,6 +33,7 @@ const VIEWS: Record<string, (ms: Game[]) => string> = {
   sinergias: viewSynergy,
   campeones: viewChamps,
   aumentos: viewAugments,
+  items: viewItems,
   logros: viewAwards,
   records: viewRecords,
   puntaje: viewScore,
@@ -88,6 +92,15 @@ function setupHeader(data: MatchData) {
     store('period', sel.value);
     route();
   });
+  const patch = document.getElementById('patch') as HTMLSelectElement;
+  patch.innerHTML = '<option value="">Todos los parches</option>' + patchesOf(state.matches)
+    .map((x) => `<option value="${x.patch}">Parche ${patchLabel(x.patch)} (${x.n})</option>`)
+    .join('');
+  patch.addEventListener('change', () => {
+    state.patch = patch.value;
+    state.limit = PAGE_SIZE;
+    route();
+  });
   if (data.updatedAt) document.getElementById('updated')!.textContent = `Actualizado ${ago(data.updatedAt)}`;
 }
 
@@ -101,6 +114,7 @@ function route() {
 
   app.innerHTML = friend ? viewPlayer(friend, ms, tab)
     : view === 'c' ? viewChampion(Number(arg), ms)
+    : view === 'm' ? viewGame(arg)
     : (VIEWS[view] ?? viewHome)(ms);
   mountCharts(app);
 
@@ -111,14 +125,18 @@ function route() {
       el.setSelectionRange(caret[1], caret[1]);
     }
   }
-  const active = view === 'c' ? 'campeones' : VIEWS[view] ? view : 'home';
+  const active = view === 'c' ? 'campeones' : view === 'm' ? 'partidas' : VIEWS[view] ? view : 'home';
   document.querySelectorAll<HTMLAnchorElement>('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.view === active));
 }
 
 function onClick(e: MouseEvent) {
-  const t = (e.target as Element).closest<HTMLElement>('[data-toggle],[data-sort],[data-augsort],[data-more],[data-metric],[data-pmetric],[data-result],[data-rarity],[data-clear]');
+  const t = (e.target as Element).closest<HTMLElement>('[data-toggle],[data-sort],[data-augsort],[data-more],[data-metric],[data-pmetric],[data-result],[data-rarity],[data-clear],[data-itemsort],[data-itemkind],[data-gmetric],[data-share]');
   if (!t) return;
-  const { toggle, sort, augsort, more, metric, pmetric } = t.dataset;
+  const { toggle, sort, augsort, itemsort, itemkind, more, metric, pmetric, gmetric } = t.dataset;
+  if (t.dataset.share) {
+    share(t);
+    return;
+  }
   if (toggle) {
     const sb = document.getElementById(`sb-${toggle}`)!;
     const m = state.byId.get(toggle);
@@ -129,6 +147,9 @@ function onClick(e: MouseEvent) {
   }
   if (sort) state.champSort = sort;
   else if (augsort) state.augSort = augsort;
+  else if (itemsort) state.itemSort = itemsort;
+  else if (itemkind) [state.itemKind, state.itemQ] = [itemkind as ItemKind, ''];
+  else if (gmetric) state.gameMetric = gmetric;
   else if (more) state.limit += PAGE_SIZE;
   else if (metric) state.compareMetric = metric;
   else if (pmetric) state.perfMetric = pmetric;
@@ -136,8 +157,20 @@ function onClick(e: MouseEvent) {
   else if (t.dataset.result !== undefined) state.matchFilter.result = t.dataset.result as typeof state.matchFilter.result;
   else if (t.dataset.rarity !== undefined) state.augRarity = t.dataset.rarity as typeof state.augRarity;
   else if (t.dataset.clear) state.matchFilter = { ...EMPTY_FILTER };
-  state.limit = PAGE_SIZE;
+  if (!more) state.limit = PAGE_SIZE;
   route();
+}
+
+/** Menú de compartir del celular; en el computador, copia el enlace. */
+async function share(btn: HTMLElement) {
+  const url = location.href;
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    await navigator.share({ title: 'Caos Tracker', url }).catch(() => {}); // cancelar no es un error
+    return;
+  }
+  const ok = await navigator.clipboard.writeText(url).then(() => true, () => false);
+  btn.textContent = ok ? 'Enlace copiado' : 'No se pudo copiar';
+  setTimeout(() => (btn.textContent = 'Compartir'), 2000);
 }
 
 let filterTimer = 0;
@@ -150,6 +183,7 @@ function onFilterInput(e: Event) {
   if (key === 'q') state.matchFilter.q = el.value;
   else if (key === 'champQ') state.champQ = el.value;
   else if (key === 'augQ') state.augQ = el.value;
+  else if (key === 'itemQ') state.itemQ = el.value;
   clearTimeout(filterTimer);
   filterTimer = window.setTimeout(() => {
     state.limit = PAGE_SIZE;

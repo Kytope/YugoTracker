@@ -45,7 +45,8 @@ function groupBody(m: Game): string {
     </div>`).join('')}</div>`;
 }
 
-export function scoreboard(m: Game): string {
+/** `link`: agrega el enlace a la página de la partida (en la versión desplegable). */
+export function scoreboard(m: Game, link = true): string {
   const maxDmg = Math.max(...m.participants.map((p) => p.dmg), 1);
   const team = (id: TeamId) => {
     const ps = m.participants.filter((p) => p.team === id);
@@ -71,5 +72,5 @@ export function scoreboard(m: Game): string {
       </div>`).join('')}
     </div>`;
   };
-  return team(100) + team(200);
+  return `${team(100)}${team(200)}${link ? `<a class="panel-link" href="#/m/${m.id}">Ver la partida completa →</a>` : ''}`;
 }

@@ -3,7 +3,7 @@
 import { DD, RARITY } from '../config';
 import type { Participant } from '../shared/types';
 import { state } from '../state';
-import type { AugmentInfo } from '../types';
+import type { AugmentInfo, ItemInfo } from '../types';
 import { esc } from './format';
 
 type Champ = Pick<Participant, 'champId' | 'champ'>;
@@ -22,10 +22,13 @@ export function itemImgs(p: Participant): string {
     .join('');
 }
 
-export const itemName = (id: number): string => state.dd.items.get(id) ?? `Ítem ${id}`;
+export const itemInfo = (id: number): ItemInfo => state.dd.items.get(id) ?? { name: `Ítem ${id}`, kind: 'part' };
+export const itemName = (id: number): string => itemInfo(id).name;
+
+export const itemUrl = (id: number): string => `${DD}/cdn/${state.dd.v}/img/item/${id}.png`;
 
 export const itemImg = (id: number): string =>
-  `<img src="${DD}/cdn/${state.dd.v}/img/item/${id}.png" title="${esc(itemName(id))}" alt="${esc(itemName(id))}">`;
+  `<img src="${itemUrl(id)}" title="${esc(itemName(id))}" alt="${esc(itemName(id))}">`;
 
 export function spellImg(key: number): string {
   const id = state.dd.spells.get(key);

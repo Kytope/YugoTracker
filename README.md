@@ -1,6 +1,6 @@
 # Caos Tracker
 
-Página para seguir las partidas de **ARAM: Caos** (cola `2400`) del grupo: winrate, KDA, main, campeones, sinergias, aumentos, logros y récords.
+Página para seguir las partidas de **ARAM: Caos** (cola `2400`) del grupo: winrate, KDA, main, campeones, sinergias, aumentos, ítems, estilos de juego, logros y récords. Cada partida tiene su propia página con enlace para compartir (`#/m/<id>`).
 
 Hecha con TypeScript y Vite. Requiere Node 22.12 o superior.
 
@@ -9,6 +9,9 @@ Hecha con TypeScript y Vite. Requiere Node 22.12 o superior.
 - `scripts/sync.ts` lee las partidas desde el **cliente de League abierto en tu PC** y las guarda en `public/data/matches.json`. Solo agrega las nuevas y nunca borra las anteriores.
 - La página (`src/`) lee ese JSON y calcula todo en el navegador. Los íconos y nombres de campeones e ítems vienen de Data Dragon.
 - Los aumentos se guardan en el repo: `public/data/augments.json` (catálogo) y `public/augments/<id>.png` (íconos). La sincronización los toma del cliente de League y, si CommunityDragon responde, cambia los nombres al español. Así la página no depende de CommunityDragon, que se cae seguido.
+
+- Cada partida se guarda además completa, con su línea de tiempo (oro, kills y torres por minuto), en `archive/<id>.json.gz`. **Esa carpeta queda solo en tu PC**: pesa unos 11 KB por partida y sirve para calcular cosas nuevas sin volver a pedirlas. El cliente no entrega las compras de ítems en este modo.
+- Si falla la consulta de una persona o de una partida, se avisa con ⚠ en el log y se sigue con el resto.
 
 ### Por qué el cliente y no la API de Riot
 
@@ -33,6 +36,8 @@ npm run dev       # página en http://localhost:5173, se recarga al editar
 | `npm run typecheck` | Solo revisa tipos |
 | `npm run sync` | Sincroniza partidas |
 | `npm run sync:full` | Sincroniza sin cortar en la primera partida ya conocida |
+| `npm run sync:backfill` | Completa `archive/` con todas las partidas antiguas de una vez |
+| `npm run train:styles` | Recalcula los estilos de juego con las partidas actuales (conviene cada varios meses) |
 
 Los jugadores se editan en `config/players.json` (`Nombre#TAG`; el `alias` es el nombre que se muestra).
 
@@ -52,9 +57,11 @@ src/
   styles.css
 scripts/
   sync.ts           sincronización desde el cliente
+  lib/lcu.ts        formato del cliente y conversión al de la página
+  train-styles.ts   agrupa las partidas en estilos (genera stats/style-model.json)
   auto-sync.ps1     lo que ejecuta la tarea programada
   install-auto-sync.ps1
-tests/              pruebas de stats/ con Vitest
+tests/              pruebas de los cálculos y de la conversión de datos con Vitest
 ```
 
 Para agregar un logro: una línea en `AWARDS` de `src/views/awards.ts`. Si cuenta "cuántas veces", divídelo por las partidas (`avg: true`) para que no gane siempre el que más juega.

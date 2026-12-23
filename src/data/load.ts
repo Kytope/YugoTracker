@@ -2,6 +2,7 @@ import { COLORS } from '../config';
 import type { MatchData } from '../shared/types';
 import type { Friend, FriendPlayer, Game, GamePlayer } from '../types';
 import { scoreMatch } from '../stats/mvp';
+import { stylesOf } from '../stats/style';
 import { nameKey, slugify } from '../ui/format';
 
 /**
@@ -39,12 +40,14 @@ export function prepare(data: MatchData): { friends: Friend[]; matches: Game[] }
     .filter((m) => !m.remake)
     .map((m) => {
       const scores = scoreMatch(m.participants);
+      const styles = stylesOf(m.participants);
       const participants: GamePlayer[] = m.participants.map((p, i) => ({
         ...p,
         friend: byPuuid.get(p.puuid) ?? byName.get(nameKey(p.name, p.tag)) ?? null,
         score: scores[i].score,
         badge: scores[i].badge,
         parts: scores[i].parts,
+        style: styles[i],
       }));
       const mine = participants.filter((p): p is FriendPlayer => p.friend !== null);
       return { ...m, participants, mine };

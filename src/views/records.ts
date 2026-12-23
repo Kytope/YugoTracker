@@ -1,6 +1,8 @@
 import { state } from '../state';
 import { longestRun, recordsOf } from '../stats/aggregate';
+import { comeback } from '../stats/comeback';
 import { gamesWithItem, HEARTSTEEL } from '../stats/items';
+import { groupWin } from '../stats/timeline';
 import type { Game, Rec } from '../types';
 import { champIcon, champName, itemImg, splash } from '../ui/assets';
 import { empty, who } from '../ui/components';
@@ -55,9 +57,25 @@ export function viewRecords(ms: Game[]): string {
         <table class="tbl">${streaks.map((x) => `<tr><td>${who(x.f)}</td><td><b>${x.n}</b> seguidas</td></tr>`).join('')}</table>
         <h2 class="panel-title mt">Partida más larga</h2>
         <div class="matches">${matchRow(longest, null)}</div>
+        ${comebackBlock('Mayor remontada', ms, true)}
+        ${comebackBlock('La que más se escapó', ms, false)}
       </section>
     </div>
     ${heartsteelPanel(recs)}`;
+}
+
+/** La partida con más oro remontado (`won`) o con la mayor ventaja perdida por el grupo. */
+function comebackBlock(title: string, ms: Game[], won: boolean): string {
+  const list = ms
+    .filter((m) => groupWin(m) === won)
+    .map((m) => ({ m, c: comeback(m) }))
+    .filter((x) => x.c)
+    .sort((a, b) => b.c!.gold - a.c!.gold);
+  const top = list[0];
+  if (!top?.c) return '';
+  return `<h2 class="panel-title mt">${title}</h2>
+    <p class="note top">El grupo llegó a ir <b>${short(top.c.gold)} de oro ${won ? 'abajo' : 'arriba'}</b> al minuto ${top.c.minute}.</p>
+    <div class="matches">${matchRow(top.m, null)}</div>`;
 }
 
 /** Cuántas partidas terminó cada uno con Corazón de Acero (solo hay inventario final, no compras). */

@@ -1,5 +1,6 @@
 import { PAGE_SIZE, PERIODS, type Period } from './config';
-import type { AugmentInfo, DDragon, Friend, Game } from './types';
+import { patchOf } from './stats/patch';
+import type { AugmentInfo, DDragon, Friend, Game, ItemKind } from './types';
 import { EMPTY_FILTER, type MatchFilter } from './stats/filters';
 import { store } from './utils/storage';
 
@@ -22,12 +23,21 @@ export const state = {
   champQ: '',
   augQ: '',
   augRarity: '' as '' | 'silver' | 'gold' | 'prism',
+  itemQ: '',
+  itemKind: 'full' as ItemKind,
+  itemSort: 'n',
+  /** Métrica de la página de una partida. */
+  gameMetric: 'dmg',
+  /** Parche elegido ("16.24"); '' = todos. */
+  patch: '',
   limit: PAGE_SIZE,
 };
 
 export function currentMatches(): Game[] {
   const days = PERIODS[state.period].days;
-  if (!days) return state.matches;
-  const cutoff = Date.now() - days * 864e5;
-  return state.matches.filter((m) => m.start >= cutoff);
+  const cutoff = days ? Date.now() - days * 864e5 : 0;
+  return state.matches.filter((m) => m.start >= cutoff && (!state.patch || patchOf(m.version) === state.patch));
 }
+
+/** "Hoy" para los gráficos por día: con un parche elegido, el día de su última partida. */
+export const lastDay = (ms: Game[]): number => (state.patch && ms[0] ? ms[0].start : Date.now());

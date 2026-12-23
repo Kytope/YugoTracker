@@ -35,6 +35,16 @@ export interface Participant {
   augments: number[];
 }
 
+/** Resumen por minuto (índice = minuto; el último es el final de la partida). */
+export interface MatchTimeline {
+  /** Oro del equipo 100 menos el del 200. */
+  gold: number[];
+  /** Kills acumuladas [equipo 100, equipo 200]. */
+  kills: [number, number][];
+  /** Torres ('t') e inhibidores ('i'): [segundo, equipo que lo destruyó, tipo]. */
+  buildings: [number, TeamId, 't' | 'i'][];
+}
+
 export interface Match {
   id: string;
   /** Epoch en ms. */
@@ -46,6 +56,7 @@ export interface Match {
   mode: string;
   remake: boolean;
   participants: Participant[];
+  timeline?: MatchTimeline;
 }
 
 export interface PlayerInfo {

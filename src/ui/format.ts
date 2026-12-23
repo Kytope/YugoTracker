@@ -22,6 +22,9 @@ const DAY_LONG = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric'
 export const shortDate = (d: number | string): string => DAY.format(toDate(d));
 /** "lunes, 20 de octubre" para tooltips. */
 export const longDate = (d: number | string): string => DAY_LONG.format(toDate(d));
+const DATE_TIME = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+/** "martes, 20 de octubre, 23:15". */
+export const dateTime = (d: number): string => DATE_TIME.format(d);
 const toDate = (d: number | string) => (typeof d === 'number' ? new Date(d) : new Date(`${d}T12:00:00`));
 
 const rtf = new Intl.RelativeTimeFormat('es', { numeric: 'auto' });

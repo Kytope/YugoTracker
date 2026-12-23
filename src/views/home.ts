@@ -1,13 +1,14 @@
-import { state } from '../state';
+import { lastDay, state } from '../state';
 import { agg, byChamp, recordsOf, streak } from '../stats/aggregate';
 import { playerExtras, type PlayerExtras } from '../stats/awards';
 import { adjustedWr, baseWinrate, PRIORS } from '../stats/bayes';
+import { STYLE_KEYS, STYLES, styleShare } from '../stats/style';
 import { squadStats } from '../stats/synergy';
 import { activitySpan, byDay, byHour, groupRecord } from '../stats/timeline';
 import type { Friend, Game, Rec } from '../types';
 import { champIcon, champName, profileIcon } from '../ui/assets';
 import { chart, rankingBars, winLossBars } from '../ui/charts';
-import { scoreTag, segmented, stat } from '../ui/components';
+import { scoreTag, segmented, stat, who } from '../ui/components';
 import { esc, longDate, pct, short, shortDate, wrClass } from '../ui/format';
 
 interface Metric {
@@ -74,11 +75,12 @@ export function viewHome(ms: Game[]): string {
         </table>
       </div>
     </section>
-    ${ms.length ? compareChart(ms) : ''}`;
+    ${ms.length ? compareChart(ms) + stylesPanel(ms) : ''}`;
 }
 
 function activityChart(ms: Game[]): string {
-  const days = byDay(ms, activitySpan(ms));
+  const now = lastDay(ms);
+  const days = byDay(ms, activitySpan(ms, now), now);
   return chart(
     winLossBars(
       days.map((d) => shortDate(String(d.key))),
@@ -125,6 +127,22 @@ function compareChart(ms: Game[]): string {
       rows.length * 34 + 30,
       `Comparativa de ${metric.label} por jugador`,
     )}
+  </section>`;
+}
+
+/** Qué parte de sus partidas juega cada uno en cada estilo. */
+function stylesPanel(ms: Game[]): string {
+  const rows = state.friends.map((f) => ({ f, recs: recordsOf(ms, f) })).filter((x) => x.recs.length).sort((a, b) => b.recs.length - a.recs.length);
+  return `<section class="panel">
+    <div class="panel-bar">
+      <h2 class="panel-title">Estilos de juego</h2>
+      <div class="style-legend">${STYLE_KEYS.map((k) => `<span title="${STYLES[k].desc}"><i style="background:${STYLES[k].color}"></i>${STYLES[k].label}</span>`).join('')}</div>
+    </div>
+    <div class="style-rows">${rows.map(({ f, recs }) => {
+      const s = styleShare(recs);
+      return `${who(f)}<div class="style-stack">${STYLE_KEYS.filter((k) => s[k] > 0).map((k) => `<i style="flex-grow:${s[k]};background:${STYLES[k].color}" title="${esc(f.alias)}: ${STYLES[k].label}, ${pct(s[k])}">${s[k] >= 0.1 ? pct(s[k]) : ''}</i>`).join('')}</div>`;
+    }).join('')}</div>
+    <p class="note">Según cómo jugó cada partida, no según el campeón. <a href="#/puntaje">Cómo se calcula</a>.</p>
   </section>`;
 }
 

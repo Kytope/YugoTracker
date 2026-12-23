@@ -128,6 +128,37 @@ export function rankingBars(labels: string[], values: number[], colors: string[]
   };
 }
 
+/** Ventaja por minuto: azul cuando el grupo va arriba, rojo cuando va abajo. */
+export function advantageLine(labels: string[], values: number[], tips: string[][]): AnyConfig {
+  const limit = Math.max(1000, ...values.map(Math.abs)) * 1.1;
+  return {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Ventaja de oro', data: values, borderWidth: 2, tension: 0.25, pointRadius: 0, pointHoverRadius: 5, pointHitRadius: 12,
+        borderColor: C.text2, pointBackgroundColor: values.map((v) => (v >= 0 ? C.win : C.loss)),
+        fill: { target: 'origin', above: 'rgba(79, 140, 230, 0.35)', below: 'rgba(214, 83, 92, 0.35)' },
+      }],
+    },
+    options: {
+      interaction: { mode: 'index', intersect: false },
+      scales: {
+        x: xAxis({ title: { display: true, text: 'Minuto' }, ticks: { maxRotation: 0, autoSkipPadding: 12 } }),
+        y: yAxis({
+          beginAtZero: false, min: -limit, max: limit,
+          grid: { color: (ctx: { tick: { value: number } }) => (ctx.tick.value === 0 ? C.muted : C.grid) },
+          ticks: { maxTicksLimit: 5, callback: (v: number | string) => (Math.abs(Number(v)) > limit * 0.98 ? '' : Number(v) === 0 ? '0' : `${Number(v) > 0 ? '+' : ''}${(Number(v) / 1000).toFixed(Math.abs(Number(v)) % 1000 ? 1 : 0)}k`) },
+        }),
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: { displayColors: false, callbacks: { title: (items) => tips[items[0].dataIndex][0], label: (item) => tips[item.dataIndex].slice(1) } },
+      },
+    },
+  };
+}
+
 /** Línea partida a partida con puntos de victoria/derrota y el promedio punteado. */
 export function perGameLine(
   labels: string[], values: number[], wins: boolean[], tips: string[][], fmt: (v: number) => string, name: string,
