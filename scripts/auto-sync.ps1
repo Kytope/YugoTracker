@@ -42,17 +42,25 @@ try {
     if ($LASTEXITCODE -ne 0) { Write-Log "ERROR en sync:`n$out"; exit 1 }
     # Avisos (⚠): algo falló para una persona o partida, pero el resto se guardó.
     ($out -split "`r?`n" | Where-Object { $_ -match '^⚠' }) | ForEach-Object { Write-Log $_ }
-    if ($before -eq $after) { Write-Log 'Sin partidas nuevas.'; exit 0 }
-
-    # Líneas de resumen de sync.ts (empiezan con ✔): partidas guardadas y/o aumentos.
-    $summary = ($out -split "`r?`n" | Where-Object { $_ -match '^✔' }) -join ' '
-    Write-Log $(if ($summary) { $summary } else { ($out.Trim() -split "`r?`n" | Select-Object -Last 1) })
+    if ($before -eq $after) {
+        Write-Log 'Sin partidas nuevas.'
+    } else {
+        # Líneas de resumen de sync.ts (empiezan con ✔): partidas guardadas y/o aumentos.
+        $summary = ($out -split "`r?`n" | Where-Object { $_ -match '^✔' }) -join ' '
+        Write-Log $(if ($summary) { $summary } else { ($out.Trim() -split "`r?`n" | Select-Object -Last 1) })
+    }
 
     $isRepo = (git rev-parse --is-inside-work-tree 2>$null) -eq 'true'
-    $hasRemote = $isRepo -and (git remote 2>$null)
-    if ($hasRemote) {
-        git add public/data public/augments 2>&1 | Out-Null
-        git commit -m "Actualizar partidas" 2>&1 | Out-Null
+    if (-not ($isRepo -and (git remote 2>$null))) { exit 0 }
+
+    # Se mira lo que falta subir, no solo lo de esta pasada: así también salen los datos de una
+    # sincronización a mano o de una subida que falló. El commit incluye solo los datos.
+    $paths = 'public/data', 'public/augments'
+    if (git status --porcelain -- $paths) {
+        git add $paths 2>&1 | Out-Null
+        git commit -m 'Actualizar partidas' -- $paths 2>&1 | Out-Null
+    }
+    if (git log '@{u}..HEAD' --oneline 2>$null) {
         $push = git push 2>&1 | Out-String
         if ($LASTEXITCODE -eq 0) { Write-Log 'Subido a GitHub' } else { Write-Log "ERROR en git push:`n$push" }
     }
