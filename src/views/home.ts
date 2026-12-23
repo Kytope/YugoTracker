@@ -9,6 +9,7 @@ import type { Friend, Game, Rec } from '../types';
 import { champIcon, champName, profileIcon } from '../ui/assets';
 import { chart, rankingBars, winLossBars } from '../ui/charts';
 import { scoreTag, segmented, stat, who } from '../ui/components';
+import { sortable } from '../ui/sort';
 import { esc, longDate, pct, short, shortDate, wrClass } from '../ui/format';
 
 interface Metric {
@@ -38,9 +39,17 @@ export function viewHome(ms: Game[]): string {
   // Winrate del grupo: una vez por partida. `s` es por jugador-partida (sirve para promedios, no para esto).
   const g = groupRecord(ms);
   const gwr = g.w / Math.max(1, g.w + g.l);
-  const rows = state.friends
-    .map((f) => ({ f, recs: all.filter((r) => r.p.friend === f) }))
-    .sort((a, b) => b.recs.length - a.recs.length);
+  const board = state.friends.map((f) => {
+    const recs = all.filter((r) => r.p.friend === f);
+    return { f, recs, s: agg(recs) };
+  });
+  const table = sortable<(typeof board)[number]>('board', {
+    name: (x) => x.f.alias, games: (x) => x.s.games, wr: (x) => x.s.wr, kda: (x) => x.s.kda, score: (x) => x.s.avgScore,
+    mvp: (x) => x.s.mvps / x.s.games, worst: (x) => x.s.worsts / x.s.games, dmg: (x) => x.s.avgDmg,
+  }, 'games', (x) => x.s.games);
+  const { th } = table;
+  // Quien no jugó en el periodo va siempre al final, sin importar el orden.
+  const rows = [...table.rows(board.filter((x) => x.s.games)), ...board.filter((x) => !x.s.games)];
   const base = baseWinrate(all);
   const bestDuo = squadStats(ms, 2, state.friends)
     .sort((a, b) => adjustedWr(b.w, b.n, base, PRIORS.squad) - adjustedWr(a.w, a.n, base, PRIORS.squad) || b.n - a.n)[0];
@@ -68,8 +77,8 @@ export function viewHome(ms: Game[]): string {
       <div class="table-scroll">
         <table class="tbl board">
           <thead><tr>
-            <th class="num">#</th><th>Jugador</th><th>Main</th><th class="num">Partidas</th><th>Winrate</th>
-            <th>KDA</th><th class="num"><a href="#/puntaje" class="th-link" title="¿Cómo se calcula?">Puntaje</a></th><th class="num">MVP</th><th class="num">Peor</th><th class="num">Daño</th><th>Últimas 10</th>
+            <th class="num">#</th>${th('name', 'Jugador')}<th>Main</th>${th('games', 'Partidas', 'num')}${th('wr', 'Winrate')}
+            ${th('kda', 'KDA')}${th('score', 'Puntaje', 'num', ' <a href="#/puntaje" class="th-help" title="¿Cómo se calcula?" aria-label="Cómo se calcula el puntaje">?</a>')}${th('mvp', 'MVP', 'num')}${th('worst', 'Peor', 'num')}${th('dmg', 'Daño', 'num')}<th>Últimas 10</th>
           </tr></thead>
           <tbody>${rows.map(({ f, recs }, i) => boardRow(i + 1, f, recs)).join('')}</tbody>
         </table>

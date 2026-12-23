@@ -130,9 +130,9 @@ function route() {
 }
 
 function onClick(e: MouseEvent) {
-  const t = (e.target as Element).closest<HTMLElement>('[data-toggle],[data-sort],[data-augsort],[data-more],[data-metric],[data-pmetric],[data-result],[data-rarity],[data-clear],[data-itemsort],[data-itemkind],[data-gmetric],[data-share]');
+  const t = (e.target as Element).closest<HTMLElement>('[data-toggle],[data-sort],[data-more],[data-metric],[data-pmetric],[data-result],[data-rarity],[data-clear],[data-itemkind],[data-gmetric],[data-share]');
   if (!t) return;
-  const { toggle, sort, augsort, itemsort, itemkind, more, metric, pmetric, gmetric } = t.dataset;
+  const { toggle, sort, itemkind, more, metric, pmetric, gmetric } = t.dataset;
   if (t.dataset.share) {
     share(t);
     return;
@@ -145,10 +145,11 @@ function onClick(e: MouseEvent) {
     t.closest('.match')?.classList.toggle('open', !sb.hidden);
     return;
   }
-  if (sort) state.champSort = sort;
-  else if (augsort) state.augSort = augsort;
-  else if (itemsort) state.itemSort = itemsort;
-  else if (itemkind) [state.itemKind, state.itemQ] = [itemkind as ItemKind, ''];
+  if (sort) {
+    sortBy(t, sort);
+    return;
+  }
+  if (itemkind) [state.itemKind, state.itemQ] = [itemkind as ItemKind, ''];
   else if (gmetric) state.gameMetric = gmetric;
   else if (more) state.limit += PAGE_SIZE;
   else if (metric) state.compareMetric = metric;
@@ -159,6 +160,19 @@ function onClick(e: MouseEvent) {
   else if (t.dataset.clear) state.matchFilter = { ...EMPTY_FILTER };
   if (!more) state.limit = PAGE_SIZE;
   route();
+}
+
+/** Ordena una tabla sin perder el lugar: al redibujar se reponen el foco y el desplazamiento lateral. */
+function sortBy(btn: HTMLElement, table: string) {
+  const { key = '', asc } = btn.dataset;
+  const left = btn.closest('.table-scroll')?.scrollLeft ?? 0;
+  state.sort[table] = { key, asc: asc === 'true' };
+  state.limit = PAGE_SIZE;
+  route();
+  const again = app.querySelector<HTMLElement>(`[data-sort="${table}"][data-key="${key}"]`);
+  const scroller = again?.closest('.table-scroll');
+  if (scroller) scroller.scrollLeft = left;
+  again?.focus({ preventScroll: true });
 }
 
 /** Menú de compartir del celular; en el computador, copia el enlace. */

@@ -4,8 +4,9 @@ import { adjustedWr, baseWinrate, PRIORS } from '../stats/bayes';
 import { byItem, type ItemStat } from '../stats/items';
 import type { Friend, Game, ItemKind } from '../types';
 import { itemImg, itemInfo } from '../ui/assets';
-import { chip, empty, searchBox, segmented, sortHeader } from '../ui/components';
+import { chip, empty, searchBox, segmented } from '../ui/components';
 import { esc, pct, wrClass } from '../ui/format';
+import { sortable } from '../ui/sort';
 import { normalize } from '../utils/text';
 
 const KINDS: [ItemKind, string][] = [['full', 'Completos'], ['boots', 'Botas'], ['part', 'A medio armar']];
@@ -22,11 +23,9 @@ export function viewItems(ms: Game[]): string {
   const q = normalize(state.itemQ);
   // Al buscar se mira en todos los tipos: quien escribe "espada larga" no sabe que es un componente.
   const pool = q ? all.filter((e) => normalize(e.info.name).includes(q)) : all.filter((e) => e.info.kind === state.itemKind);
-  const rows = [...pool];
-  if (state.itemSort === 'name') rows.sort((a, b) => a.info.name.localeCompare(b.info.name));
-  else if (state.itemSort === 'wr') rows.sort((a, b) => b.wr - a.wr || b.n - a.n);
-  else if (state.itemSort === 'adj') rows.sort((a, b) => adj(b) - adj(a) || b.n - a.n);
-  const th = sortHeader('itemsort', state.itemSort);
+  const table = sortable<ItemStat>('items', { name: (e) => e.info.name, n: (e) => e.n, wr: (e) => e.wr, adj }, 'n', (e) => e.n);
+  const { th } = table;
+  const rows = table.rows(pool);
 
   return `
     <section class="hero">

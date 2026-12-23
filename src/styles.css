@@ -126,6 +126,9 @@ main > *, .side > * { min-width: 0; }
 .sort:hover { color: var(--text); }
 .sort.on { color: var(--text); font-weight: 600; }
 .sort.on::after { content: ' ↓'; color: var(--accent); }
+.sort.on.asc::after { content: ' ↑'; }
+.th-help { display: inline-block; width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--line); font-size: 10px; line-height: 13px; text-align: center; color: var(--muted); }
+.th-help:hover { color: var(--text); border-color: var(--muted); }
 
 .board td { padding-top: 10px; padding-bottom: 10px; }
 .board th, .board td { padding-left: 8px; padding-right: 8px; }

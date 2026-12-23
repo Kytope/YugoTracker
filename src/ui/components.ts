@@ -69,7 +69,3 @@ export const segmented = (attr: string, current: string, options: [string, strin
   `<div class="seg" role="group">${options
     .map(([key, label]) => `<button type="button" data-${attr}="${key}" aria-pressed="${key === current}" class="${key === current ? 'on' : ''}">${label}</button>`)
     .join('')}</div>`;
-
-/** Encabezado de tabla ordenable; el clic lo maneja main.ts por el atributo data-*. */
-export const sortHeader = (attr: string, current: string) => (key: string, label: string): string =>
-  `<th><button class="sort ${current === key ? 'on' : ''}" data-${attr}="${key}">${label}</button></th>`;

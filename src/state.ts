@@ -13,8 +13,8 @@ export const state = {
   matches: [] as Game[],
   byId: new Map<string, Game>(),
   period: (saved && saved in PERIODS ? saved : 'all') as Period,
-  champSort: 'games',
-  augSort: 'n',
+  /** Columna y sentido elegidos en cada tabla (ui/sort.ts). */
+  sort: {} as Record<string, { key: string; asc: boolean } | undefined>,
   /** Métrica de la comparativa del inicio y del gráfico de rendimiento del perfil. */
   compareMetric: 'score',
   perfMetric: 'score',
@@ -25,7 +25,6 @@ export const state = {
   augRarity: '' as '' | 'silver' | 'gold' | 'prism',
   itemQ: '',
   itemKind: 'full' as ItemKind,
-  itemSort: 'n',
   /** Métrica de la página de una partida. */
   gameMetric: 'dmg',
   /** Parche elegido ("16.24"); '' = todos. */

@@ -3,25 +3,21 @@ import { byChamp, recordsOf, type ChampGroup } from '../stats/aggregate';
 import { adjustedWr, baseWinrate, PRIORS } from '../stats/bayes';
 import type { Game } from '../types';
 import { champName } from '../ui/assets';
-import { champCell, chip, searchBox, sortHeader } from '../ui/components';
+import { champCell, chip, searchBox } from '../ui/components';
 import { pct, short, wrClass } from '../ui/format';
+import { sortable, type Columns } from '../ui/sort';
 import { normalize } from '../utils/text';
 
-const NUMERIC: Record<string, (c: ChampGroup) => number> = {
+/** Columnas por las que se puede ordenar; las usan esta página y el perfil. */
+export const champColumns = (base: number): Columns<ChampGroup> => ({
+  name: (c) => champName(c.p),
   games: (c) => c.s.games,
   wr: (c) => c.s.wr,
+  adj: (c) => adjustedWr(c.s.wins, c.s.games, base, PRIORS.champion),
+  score: (c) => c.s.avgScore,
   kda: (c) => c.s.kda,
   dmg: (c) => c.s.avgDmg,
-  score: (c) => c.s.avgScore,
-};
-
-/** Ordena según la columna elegida (`state.champSort`); la usan esta página y el perfil. */
-export function sortChamps<T extends ChampGroup>(rows: T[], base: number): T[] {
-  const adj = (c: ChampGroup) => adjustedWr(c.s.wins, c.s.games, base, PRIORS.champion);
-  if (state.champSort === 'name') return rows.sort((a, b) => champName(a.p).localeCompare(champName(b.p)));
-  const key = state.champSort === 'adj' ? adj : NUMERIC[state.champSort] ?? NUMERIC.games;
-  return rows.sort((a, b) => key(b) - key(a) || b.s.games - a.s.games);
-}
+});
 
 export function viewChamps(ms: Game[]): string {
   const q = normalize(state.champQ);
@@ -29,14 +25,15 @@ export function viewChamps(ms: Game[]): string {
   const all = byChamp(recs);
   const base = baseWinrate(recs);
   const adj = (c: ChampGroup) => adjustedWr(c.s.wins, c.s.games, base, PRIORS.champion);
-  const rows = sortChamps(all.filter((c) => !q || normalize(champName(c.p)).includes(q)).map((c) => ({
+  const table = sortable('champs', champColumns(base), 'games', (c: ChampGroup) => c.s.games);
+  const { th } = table;
+  const rows = table.rows(all.filter((c) => !q || normalize(champName(c.p)).includes(q))).map((c) => ({
     ...c,
     players: state.friends
       .map((f) => ({ f, n: c.recs.filter((r) => r.p.friend === f).length }))
       .filter((x) => x.n)
       .sort((a, b) => b.n - a.n),
-  })), base);
-  const th = sortHeader('sort', state.champSort);
+  }));
   return `<section class="panel">
     <div class="panel-bar">
       <h2 class="panel-title">Campeones jugados <span class="count">${q ? `${rows.length} de ${all.length}` : all.length}</span></h2>

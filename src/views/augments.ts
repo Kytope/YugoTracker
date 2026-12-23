@@ -5,18 +5,13 @@ import { byAugment, type AugmentStat } from '../stats/augments';
 import { adjustedWr, baseWinrate, PRIORS } from '../stats/bayes';
 import type { Game, Rarity } from '../types';
 import { augImg, augInfo } from '../ui/assets';
-import { chip, empty, searchBox, segmented, sortHeader } from '../ui/components';
+import { chip, empty, searchBox, segmented } from '../ui/components';
 import { esc, pct, wrClass } from '../ui/format';
+import { sortable } from '../ui/sort';
 import { normalize } from '../utils/text';
 
 const MIN = 3;
 const RARITY_ORDER: Record<Rarity, number> = { silver: 1, gold: 2, prism: 3 };
-const NUMERIC: Record<string, (e: AugmentStat) => number> = {
-  n: (e) => e.n,
-  wr: (e) => e.wr,
-  rarity: (e) => RARITY_ORDER[augInfo(e.id).rarity],
-};
-
 export function viewAugments(ms: Game[]): string {
   const recs = recordsOf(ms);
   const list = byAugment(recs);
@@ -35,12 +30,6 @@ export function viewAugments(ms: Game[]): string {
     return (!q || normalize(info.name).includes(q)) && (!state.augRarity || info.rarity === state.augRarity);
   });
   const filtered = Boolean(q || state.augRarity);
-  if (state.augSort === 'name') rows.sort((a, b) => augInfo(a.id).name.localeCompare(augInfo(b.id).name));
-  else if (state.augSort === 'adj') rows.sort((a, b) => adj(b) - adj(a) || b.n - a.n);
-  else {
-    const key = NUMERIC[state.augSort] ?? NUMERIC.n;
-    rows.sort((a, b) => key(b) - key(a) || b.n - a.n);
-  }
   return `
     <section class="hero">
       <h1>Aumentos</h1>
@@ -74,14 +63,21 @@ function augCard(title: string, e: AugmentStat | undefined, note = ''): string {
 }
 
 /**
- * `full`: con orden por columnas y quién lo elige (página de aumentos); sin él, versión del perfil.
+ * `full`: con quién lo elige (página de aumentos); sin él, versión del perfil.
  * `base`: winrate promedio hacia el que se ajusta la columna "Ajustado".
  */
 export function augTable(list: AugmentStat[], full: boolean, base: number): string {
-  const th = full ? sortHeader('augsort', state.augSort) : (_: string, label: string) => `<th>${label}</th>`;
+  const table = sortable<AugmentStat>(full ? 'augs' : 'playerAugs', {
+    name: (e) => augInfo(e.id).name,
+    rarity: (e) => RARITY_ORDER[augInfo(e.id).rarity],
+    n: (e) => e.n,
+    wr: (e) => e.wr,
+    adj: (e) => adjustedWr(e.w, e.n, base, PRIORS.augment),
+  }, 'n', (e) => e.n);
+  const { th } = table;
   return `<table class="tbl aug-tbl">
     <thead><tr>${th('name', 'Aumento')}${th('rarity', 'Rareza')}${th('n', 'Veces')}${th('wr', 'Winrate')}${th('adj', 'Ajustado')}${full ? '<th class="who-col">Lo eligen</th>' : ''}</tr></thead>
-    <tbody>${list.map((e) => {
+    <tbody>${table.rows(list).map((e) => {
       const info = augInfo(e.id);
       return `<tr>
       <td><span class="champ-cell">${augImg(e.id)}${esc(info.name)}</span></td>

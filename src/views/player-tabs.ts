@@ -1,19 +1,20 @@
 // Pestañas de listas del perfil: partidas, campeones, ítems y aumentos.
 
 import { state } from '../state';
-import { byChamp, recordsOf } from '../stats/aggregate';
+import { byChamp, recordsOf, type ChampGroup } from '../stats/aggregate';
 import { byAugment } from '../stats/augments';
 import { adjustedWr, baseWinrate, PRIORS } from '../stats/bayes';
 import { filterGames } from '../stats/filters';
 import { byItem } from '../stats/items';
 import type { Friend, Game } from '../types';
 import { champName, itemInfo } from '../ui/assets';
-import { champCell, empty, moreButton, scoreTag, searchBox, segmented, sortHeader } from '../ui/components';
+import { champCell, empty, moreButton, scoreTag, searchBox, segmented } from '../ui/components';
 import { pct, short, wrClass } from '../ui/format';
 import { matchRow } from '../ui/match';
+import { sortable } from '../ui/sort';
 import { normalize } from '../utils/text';
 import { augTable } from './augments';
-import { sortChamps } from './champions';
+import { champColumns } from './champions';
 import { itemCell } from './items';
 
 export function playerMatches(f: Friend, ms: Game[]): string {
@@ -35,8 +36,9 @@ export function playerChamps(f: Friend, ms: Game[]): string {
   const all = byChamp(recordsOf(ms, f));
   const base = baseWinrate(recordsOf(ms));
   const q = normalize(state.champQ);
-  const champs = sortChamps(all.filter((c) => !q || normalize(champName(c.p)).includes(q)), base);
-  const th = sortHeader('sort', state.champSort);
+  const table = sortable('playerChamps', champColumns(base), 'games', (c: ChampGroup) => c.s.games);
+  const { th } = table;
+  const champs = table.rows(all.filter((c) => !q || normalize(champName(c.p)).includes(q)));
   return `<section class="panel">
     <div class="panel-bar">
       <h2 class="panel-title">Campeones <span class="count">${q ? `${champs.length} de ${all.length}` : all.length}</span></h2>
@@ -64,20 +66,21 @@ export function playerItems(f: Friend, ms: Game[]): string {
   const base = baseWinrate(recordsOf(ms));
   const rest = new Map(byItem(others, itemInfo).map((e) => [e.id, e.n / others.length]));
   const q = normalize(state.itemQ);
-  const list = byItem(mine, itemInfo)
+  const found = byItem(mine, itemInfo)
     .filter((e) => (q ? normalize(e.info.name).includes(q) : e.info.kind === 'full'))
     .map((e) => ({ ...e, own: e.n / mine.length, rest: rest.get(e.id) ?? 0 }));
-  if (state.itemSort === 'diff') list.sort((a, b) => b.own - b.rest - (a.own - a.rest));
-  else if (state.itemSort === 'name') list.sort((a, b) => a.info.name.localeCompare(b.info.name));
-  else if (state.itemSort === 'wr') list.sort((a, b) => b.wr - a.wr || b.n - a.n);
-  const th = sortHeader('itemsort', state.itemSort);
+  const table = sortable<(typeof found)[number]>('playerItems', {
+    name: (e) => e.info.name, n: (e) => e.n, rest: (e) => e.rest, diff: (e) => e.own - e.rest, wr: (e) => e.wr,
+  }, 'n', (e) => e.n);
+  const { th } = table;
+  const list = table.rows(found);
   return `<section class="panel">
     <div class="panel-bar">
       <h2 class="panel-title">Ítems con que termina <span class="count">${list.length}</span></h2>
       ${searchBox('itemQ', state.itemQ, 'Buscar ítem…')}
     </div>
     ${list.length ? `<div class="table-scroll"><table class="tbl p-items">
-      <thead><tr>${th('name', 'Ítem')}${th('n', 'De sus partidas')}<th>El resto</th>${others.length ? th('diff', 'Diferencia') : ''}${th('wr', 'Winrate')}</tr></thead>
+      <thead><tr>${th('name', 'Ítem')}${th('n', 'De sus partidas')}${th('rest', 'El resto')}${others.length ? th('diff', 'Diferencia') : ''}${th('wr', 'Winrate')}</tr></thead>
       <tbody>${list.map((e) => {
         const d = Math.round((e.own - e.rest) * 100);
         return `<tr>

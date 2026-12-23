@@ -5,6 +5,7 @@ import { bySquadSize, rivalries, squadStats, type Squad } from '../stats/synergy
 import type { Game } from '../types';
 import { profileIcon } from '../ui/assets';
 import { empty, who } from '../ui/components';
+import { sortable } from '../ui/sort';
 import { divColor, esc, pct, wrClass } from '../ui/format';
 
 const SIZE_LABELS = ['Solo', 'Dúo', 'Trío', 'Cuarteto', 'Premade de 5'];
@@ -22,7 +23,6 @@ export function viewSynergy(ms: Game[]): string {
   const best = (list: Squad[]) => ranked(list).sort((a, b) => adj(b) - adj(a) || b.n - a.n)[0];
   const worst = (list: Squad[]) => ranked(list).sort((a, b) => adj(a) - adj(b) || b.n - a.n)[0];
   const frequent = [...duos].sort((a, b) => b.n - a.n)[0];
-  const byGames = (list: Squad[]) => [...list].sort((a, b) => b.n - a.n || b.wr - a.wr);
   const sizes = bySquadSize(ms);
   const rivals = rivalries(ms, state.friends);
 
@@ -44,11 +44,11 @@ export function viewSynergy(ms: Game[]): string {
     <div class="grid2 mt">
       <section class="panel">
         <h2 class="panel-title">Todos los dúos <span class="count">${duos.length}</span></h2>
-        ${squadTable(byGames(duos))}
+        ${squadTable('duos', duos)}
       </section>
       <section class="panel">
         <h2 class="panel-title">Tríos <span class="count">${trios.length}</span></h2>
-        ${trios.length ? squadTable(byGames(trios).slice(0, 15)) : '<p class="muted">Todavía no hay tríos.</p>'}
+        ${trios.length ? squadTable('trios', trios, 15) : '<p class="muted">Todavía no hay tríos.</p>'}
       </section>
     </div>
     <div class="grid2">
@@ -86,10 +86,15 @@ function duoCard(title: string, e: Squad | undefined, base?: number): string {
   </div>`;
 }
 
-function squadTable(list: Squad[]): string {
+/** `max`: cuántos mostrar; se eligen después de ordenar, así "de menor a mayor" muestra los peores de verdad. */
+function squadTable(id: string, list: Squad[], max = Infinity): string {
+  const table = sortable<Squad>(id, {
+    name: (e) => e.friends.map((f) => f.alias).join(' '), n: (e) => e.n, wr: (e) => e.wr, kda: (e) => e.kda,
+  }, 'n', (e) => e.n);
+  const { th } = table;
   return `<table class="tbl">
-    <thead><tr><th>Combo</th><th>Partidas</th><th>Winrate</th><th>KDA</th></tr></thead>
-    <tbody>${list.map((e) => `<tr>
+    <thead><tr>${th('name', 'Combo')}${th('n', 'Partidas')}${th('wr', 'Winrate')}${th('kda', 'KDA')}</tr></thead>
+    <tbody>${table.rows(list).slice(0, max).map((e) => `<tr>
       <td class="combo">${e.friends.map(who).join('<span class="muted">+</span>')}</td>
       <td>${e.n}</td>
       <td class="${wrClass(e.wr)}">${pct(e.wr)} <small class="muted">${e.w}V ${e.n - e.w}D</small></td>
